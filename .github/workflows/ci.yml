@@ -61,6 +61,7 @@ jobs:
           mvn -B org.owasp:dependency-check-maven:check
           -DfailBuildOnCVSS=7
           -DsuppressionFile=dependency-check-suppressions.xml
+          -Dnvd.api.key=${{ secrets.NVD_API_KEY }}
         continue-on-error: false
 
       - name: Upload dependency-check report
@@ -83,7 +84,7 @@ jobs:
       # Image & dependency scanning shared control (Track B side): scans the
       # built container image itself, not just the source dependency tree.
       - name: Trivy image scan
-        uses: aquasecurity/trivy-action@0.24.0
+        uses: aquasecurity/trivy-action@master
         with:
           image-ref: "parking-backend:${{ github.sha }}"
           severity: "CRITICAL,HIGH"
