@@ -1,0 +1,61 @@
+package com.parking.config;
+
+import lombok.RequiredArgsConstructor;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+
+@Configuration
+@EnableWebSecurity
+@EnableMethodSecurity
+@RequiredArgsConstructor
+public class SecurityConfig {
+
+    private final JwtAuthFilter jwtAuthFilter;
+
+    @Bean
+    public PasswordEncoder passwordEncoder() {
+        return new BCryptPasswordEncoder();
+    }
+
+    @Bean
+    public AuthenticationManager authenticationManager(AuthenticationConfiguration config)
+            throws Exception {
+        return config.getAuthenticationManager();
+    }
+
+    @Bean
+    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+        http
+                .csrf(csrf -> csrf.disable())
+                .authorizeHttpRequests(auth -> auth
+                        // Public
+                        .requestMatchers("/api/v1/parking/auth/**").permitAll()
+                        // Admin only
+                        .requestMatchers("/api/admin/**").hasRole("ADMIN")
+                        .requestMatchers("/api/v1/parking/users/**").hasRole("ADMIN")
+                        // Admin + Operator
+                        .requestMatchers("/api/v1/parking/check-in").hasAnyRole("ADMIN", "OPERATOR")
+                        .requestMatchers("/api/v1/parking/check-out").hasAnyRole("ADMIN", "OPERATOR")
+                        .requestMatchers("/api/v1/parking/records/**").hasAnyRole("ADMIN", "OPERATOR")
+                        .requestMatchers("/api/v1/parking/dashboard").hasAnyRole("ADMIN", "OPERATOR")
+                        .requestMatchers("/api/v1/parking/slots").hasAnyRole("ADMIN", "OPERATOR", "USER")
+                        .requestMatchers("/api/v1/parking/slots/available").hasAnyRole("ADMIN", "OPERATOR", "USER")
+                        // Authenticated users
+                        .requestMatchers("/api/v1/parking/reservations/**").authenticated()
+                        .anyRequest().authenticated())
+                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
+
+        return http.build();
+    }
+}
