@@ -223,3 +223,4 @@ Add Spring Security + JWT dependency to `pom.xml` and create an `AuthController`
 | Database | MySQL |
 | HTTP | Spring MVC REST |
 | Build | Maven (backend), pub (Flutter) |
+# Dev
