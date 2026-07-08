@@ -2,6 +2,7 @@ package com.parking.controller;
 
 import com.parking.dto.ParkingDTOs.*;
 import com.parking.service.ParkingService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -10,10 +11,13 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/v1/parking")
 @RequiredArgsConstructor
-@CrossOrigin(origins = "*")
 public class ParkingController {
 
     private final ParkingService parkingService;
+
+    // Business/validation errors are thrown (BusinessException / bean-validation)
+    // and handled centrally by GlobalExceptionHandler — controllers no longer
+    // catch Exception and echo e.getMessage() back to the client (A7: no leakage).
 
     // ─── Dashboard ─────────────────────────────────────────────────────────────
 
@@ -35,13 +39,8 @@ public class ParkingController {
     }
 
     @PostMapping("/slots")
-    public ResponseEntity<ApiResponse<SlotResponse>> createSlot(@RequestBody CreateSlotRequest request) {
-        try {
-            return ResponseEntity
-                    .ok(ApiResponse.success(parkingService.createSlot(request), "Slot created successfully"));
-        } catch (Exception e) {
-            return ResponseEntity.badRequest().body(ApiResponse.error(e.getMessage()));
-        }
+    public ResponseEntity<ApiResponse<SlotResponse>> createSlot(@Valid @RequestBody CreateSlotRequest request) {
+        return ResponseEntity.ok(ApiResponse.success(parkingService.createSlot(request), "Slot created successfully"));
     }
 
     @PatchMapping("/slots/{id}/status")
@@ -55,21 +54,13 @@ public class ParkingController {
     // ─── Check-In / Check-Out ─────────────────────────────────────────────────
 
     @PostMapping("/check-in")
-    public ResponseEntity<ApiResponse<CheckInResponse>> checkIn(@RequestBody CheckInRequest request) {
-        try {
-            return ResponseEntity.ok(ApiResponse.success(parkingService.checkIn(request), "Check-in successful"));
-        } catch (Exception e) {
-            return ResponseEntity.badRequest().body(ApiResponse.error(e.getMessage()));
-        }
+    public ResponseEntity<ApiResponse<CheckInResponse>> checkIn(@Valid @RequestBody CheckInRequest request) {
+        return ResponseEntity.ok(ApiResponse.success(parkingService.checkIn(request), "Check-in successful"));
     }
 
     @PostMapping("/check-out")
-    public ResponseEntity<ApiResponse<CheckOutResponse>> checkOut(@RequestBody CheckOutRequest request) {
-        try {
-            return ResponseEntity.ok(ApiResponse.success(parkingService.checkOut(request), "Check-out successful"));
-        } catch (Exception e) {
-            return ResponseEntity.badRequest().body(ApiResponse.error(e.getMessage()));
-        }
+    public ResponseEntity<ApiResponse<CheckOutResponse>> checkOut(@Valid @RequestBody CheckOutRequest request) {
+        return ResponseEntity.ok(ApiResponse.success(parkingService.checkOut(request), "Check-out successful"));
     }
 
     // ─── Records ──────────────────────────────────────────────────────────────
@@ -86,33 +77,21 @@ public class ParkingController {
 
     @GetMapping("/records/ticket/{ticketNumber}")
     public ResponseEntity<ApiResponse<ParkingRecordResponse>> getRecordByTicket(@PathVariable String ticketNumber) {
-        try {
-            return ResponseEntity
-                    .ok(ApiResponse.success(parkingService.getRecordByTicket(ticketNumber), "Record retrieved"));
-        } catch (Exception e) {
-            return ResponseEntity.badRequest().body(ApiResponse.error(e.getMessage()));
-        }
+        return ResponseEntity
+                .ok(ApiResponse.success(parkingService.getRecordByTicket(ticketNumber), "Record retrieved"));
     }
 
     // ─── Reservations ─────────────────────────────────────────────────────────
 
     @PostMapping("/reservations")
-    public ResponseEntity<ApiResponse<ReservationResponse>> createReservation(@RequestBody ReservationRequest request) {
-        try {
-            return ResponseEntity
-                    .ok(ApiResponse.success(parkingService.createReservation(request), "Reservation created"));
-        } catch (Exception e) {
-            return ResponseEntity.badRequest().body(ApiResponse.error(e.getMessage()));
-        }
+    public ResponseEntity<ApiResponse<ReservationResponse>> createReservation(
+            @Valid @RequestBody ReservationRequest request) {
+        return ResponseEntity.ok(ApiResponse.success(parkingService.createReservation(request), "Reservation created"));
     }
 
     @DeleteMapping("/reservations/{code}")
     public ResponseEntity<ApiResponse<Void>> cancelReservation(@PathVariable String code) {
-        try {
-            parkingService.cancelReservation(code);
-            return ResponseEntity.ok(ApiResponse.success(null, "Reservation cancelled"));
-        } catch (Exception e) {
-            return ResponseEntity.badRequest().body(ApiResponse.error(e.getMessage()));
-        }
+        parkingService.cancelReservation(code);
+        return ResponseEntity.ok(ApiResponse.success(null, "Reservation cancelled"));
     }
 }

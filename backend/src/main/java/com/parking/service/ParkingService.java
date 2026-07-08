@@ -1,6 +1,7 @@
 package com.parking.service;
 
 import com.parking.dto.ParkingDTOs.*;
+import com.parking.exception.BusinessException;
 import com.parking.model.*;
 import com.parking.repository.*;
 import lombok.RequiredArgsConstructor;
@@ -38,20 +39,20 @@ public class ParkingService {
 
         // Check if vehicle already parked
         recordRepo.findByVehicleIdAndExitTimeIsNull(vehicle.getId())
-            .ifPresent(r -> { throw new RuntimeException("Vehicle already parked (Ticket: " + r.getTicketNumber() + ")"); });
+            .ifPresent(r -> { throw BusinessException.conflict("Vehicle already parked (Ticket: " + r.getTicketNumber() + ")"); });
 
         // Find slot
         ParkingSlot slot;
         if (req.getSlotNumber() != null && !req.getSlotNumber().isBlank()) {
             slot = slotRepo.findBySlotNumber(req.getSlotNumber().toUpperCase())
-                .orElseThrow(() -> new RuntimeException("Slot not found: " + req.getSlotNumber()));
+                .orElseThrow(() -> BusinessException.notFound("Slot not found: " + req.getSlotNumber()));
             if (slot.getStatus() != ParkingSlot.SlotStatus.AVAILABLE)
-                throw new RuntimeException("Slot " + req.getSlotNumber() + " is not available");
+                throw BusinessException.conflict("Slot " + req.getSlotNumber() + " is not available");
         } else {
             // Auto-assign first available slot
             slot = slotRepo.findByStatus(ParkingSlot.SlotStatus.AVAILABLE).stream()
                 .findFirst()
-                .orElseThrow(() -> new RuntimeException("No available slots"));
+                .orElseThrow(() -> BusinessException.conflict("No available slots"));
         }
 
         // Create parking record
@@ -84,10 +85,10 @@ public class ParkingService {
     @Transactional
     public CheckOutResponse checkOut(CheckOutRequest req) {
         ParkingRecord record = recordRepo.findByTicketNumber(req.getTicketNumber())
-            .orElseThrow(() -> new RuntimeException("Ticket not found: " + req.getTicketNumber()));
+            .orElseThrow(() -> BusinessException.notFound("Ticket not found: " + req.getTicketNumber()));
 
         if (record.getExitTime() != null)
-            throw new RuntimeException("Vehicle already checked out");
+            throw BusinessException.conflict("Vehicle already checked out");
 
         LocalDateTime exitTime = LocalDateTime.now();
         long minutes = Duration.between(record.getEntryTime(), exitTime).toMinutes();
@@ -163,7 +164,7 @@ public class ParkingService {
     @Transactional
     public SlotResponse createSlot(CreateSlotRequest req) {
         if (slotRepo.findBySlotNumber(req.getSlotNumber().toUpperCase()).isPresent())
-            throw new RuntimeException("Slot already exists: " + req.getSlotNumber());
+            throw BusinessException.conflict("Slot already exists: " + req.getSlotNumber());
 
         ParkingSlot slot = ParkingSlot.builder()
             .slotNumber(req.getSlotNumber().toUpperCase())
@@ -179,8 +180,8 @@ public class ParkingService {
     @Transactional
     public SlotResponse updateSlotStatus(Long slotId, String status) {
         ParkingSlot slot = slotRepo.findById(slotId)
-            .orElseThrow(() -> new RuntimeException("Slot not found"));
-        slot.setStatus(ParkingSlot.SlotStatus.valueOf(status.toUpperCase()));
+            .orElseThrow(() -> BusinessException.notFound("Slot not found"));
+        slot.setStatus(parseSlotStatus(status));
         return toSlotResponse(slotRepo.save(slot));
     }
 
@@ -199,7 +200,7 @@ public class ParkingService {
     public ParkingRecordResponse getRecordByTicket(String ticket) {
         return recordRepo.findByTicketNumber(ticket)
             .map(this::toRecordResponse)
-            .orElseThrow(() -> new RuntimeException("Ticket not found: " + ticket));
+            .orElseThrow(() -> BusinessException.notFound("Ticket not found: " + ticket));
     }
 
     // ─── Reservations ─────────────────────────────────────────────────────────
@@ -215,10 +216,10 @@ public class ParkingService {
                 .build()));
 
         ParkingSlot slot = slotRepo.findBySlotNumber(req.getSlotNumber().toUpperCase())
-            .orElseThrow(() -> new RuntimeException("Slot not found"));
+            .orElseThrow(() -> BusinessException.notFound("Slot not found"));
 
         if (slot.getStatus() != ParkingSlot.SlotStatus.AVAILABLE)
-            throw new RuntimeException("Slot not available for reservation");
+            throw BusinessException.conflict("Slot not available for reservation");
 
         String code = "RES-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
         Reservation reservation = Reservation.builder()
@@ -240,7 +241,7 @@ public class ParkingService {
     @Transactional
     public void cancelReservation(String confirmationCode) {
         Reservation reservation = reservationRepo.findByConfirmationCode(confirmationCode)
-            .orElseThrow(() -> new RuntimeException("Reservation not found"));
+            .orElseThrow(() -> BusinessException.notFound("Reservation not found"));
 
         reservation.setStatus(Reservation.ReservationStatus.CANCELLED);
         reservationRepo.save(reservation);
@@ -264,6 +265,17 @@ public class ParkingService {
                 slot.setStatus(ParkingSlot.SlotStatus.AVAILABLE);
                 slotRepo.save(slot);
             }
+        }
+    }
+
+    // ─── Helpers ──────────────────────────────────────────────────────────────
+
+    /** Allow-list parse of a slot status string; unknown values become a safe 400. */
+    private ParkingSlot.SlotStatus parseSlotStatus(String status) {
+        try {
+            return ParkingSlot.SlotStatus.valueOf(status.trim().toUpperCase());
+        } catch (IllegalArgumentException | NullPointerException e) {
+            throw new BusinessException("Invalid slot status. Allowed: AVAILABLE, OCCUPIED, RESERVED, MAINTENANCE");
         }
     }
 
