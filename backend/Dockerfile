@@ -17,6 +17,9 @@ RUN mvn -B clean package -DskipTests
 FROM eclipse-temurin:17-jre-jammy
 WORKDIR /app
 
+# Patch OS packages so Trivy's image scan (CI gate) has no fixable HIGH/CRITICAL.
+RUN apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/*
+
 # Run as a non-root user (container hardening / supply-chain bonus item)
 RUN groupadd -r spring && useradd -r -g spring spring
 USER spring

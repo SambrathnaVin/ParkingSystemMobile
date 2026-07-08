@@ -3,8 +3,7 @@ env:
   - excludePaths: []
     name: baseline
     urls:
-    - http://host.docker.internal:8080/api/v1/parking/auth/login
-    - http://host.docker.internal:8080/
+    - http://host.docker.internal:8080
   parameters:
     failOnError: true
     progressToStdout: false
@@ -15,7 +14,7 @@ jobs:
   type: passiveScan-config
 - parameters:
     maxDuration: 1
-    url: http://host.docker.internal:8080/
+    url: http://host.docker.internal:8080
   type: spider
 - parameters:
     maxDuration: 0
@@ -28,7 +27,7 @@ jobs:
 - parameters:
     reportDescription: ''
     reportDir: /zap/wrk/
-    reportFile: zap-baseline-after.html
+    reportFile: zap-stage5-after.html
     reportTitle: ZAP Scanning Report
     template: traditional-html
   type: report
