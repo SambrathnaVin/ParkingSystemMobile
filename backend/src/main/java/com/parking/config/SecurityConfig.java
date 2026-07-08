@@ -1,5 +1,7 @@
 package com.parking.config;
 
+import com.parking.exception.RestAccessDeniedHandler;
+import com.parking.exception.RestAuthenticationEntryPoint;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -31,6 +33,8 @@ public class SecurityConfig {
 
     private final JwtAuthFilter jwtAuthFilter;
     private final RateLimitFilter rateLimitFilter;
+    private final RestAuthenticationEntryPoint authenticationEntryPoint;
+    private final RestAccessDeniedHandler accessDeniedHandler;
 
     // Explicit allow-list of origins (A02 misconfiguration fix). Comma-separated,
     // env-driven; no more "*". allowCredentials=true requires explicit origins.
@@ -108,6 +112,10 @@ public class SecurityConfig {
                         // Authenticated users
                         .requestMatchers("/api/v1/parking/reservations/**").authenticated()
                         .anyRequest().authenticated())
+                // A7: consistent, generic, logged responses for 401/403 (default-deny).
+                .exceptionHandling(ex -> ex
+                        .authenticationEntryPoint(authenticationEntryPoint)
+                        .accessDeniedHandler(accessDeniedHandler))
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class)
                 // Rate limit runs before auth so floods are dropped early (A2 brute-force).

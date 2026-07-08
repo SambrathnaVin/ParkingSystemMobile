@@ -1,9 +1,16 @@
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-import '../models/models.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'api_service.dart';
 
+/// Session state. The JWT and session details are held in the OS-backed secure
+/// store (Android Keystore / iOS Keychain), never in plaintext SharedPreferences
+/// (A4/A7). The token is also never logged (see ApiService).
 class AuthProvider extends ChangeNotifier {
+  // Encrypted-at-rest storage; on Android use EncryptedSharedPreferences.
+  static const _storage = FlutterSecureStorage(
+    aOptions: AndroidOptions(encryptedSharedPreferences: true),
+  );
+
   String? _token;
   String? _role;
   String? _fullName;
@@ -23,11 +30,10 @@ class AuthProvider extends ChangeNotifier {
 
   // Load saved session on app start
   Future<void> loadFromStorage() async {
-    final prefs = await SharedPreferences.getInstance();
-    _token    = prefs.getString('token');
-    _role     = prefs.getString('role');
-    _fullName = prefs.getString('fullName');
-    _email    = prefs.getString('email');
+    _token    = await _storage.read(key: 'token');
+    _role     = await _storage.read(key: 'role');
+    _fullName = await _storage.read(key: 'fullName');
+    _email    = await _storage.read(key: 'email');
     if (_token != null) ApiService().setToken(_token!);
     notifyListeners();
   }
@@ -62,8 +68,13 @@ class AuthProvider extends ChangeNotifier {
   }
 
   Future<void> logout() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.clear();
+    // Revoke the token server-side (A2) before dropping local state.
+    try {
+      await ApiService().logout();
+    } catch (_) {
+      // Best-effort: still clear locally even if the network call fails.
+    }
+    await _storage.deleteAll();
     _token = null;
     _role  = null;
     _fullName = null;
@@ -73,11 +84,10 @@ class AuthProvider extends ChangeNotifier {
   }
 
   Future<void> _saveSession(AuthResponse res) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('token',    res.token);
-    await prefs.setString('role',     res.role);
-    await prefs.setString('fullName', res.fullName);
-    await prefs.setString('email',    res.email);
+    await _storage.write(key: 'token',    value: res.token);
+    await _storage.write(key: 'role',     value: res.role);
+    await _storage.write(key: 'fullName', value: res.fullName);
+    await _storage.write(key: 'email',    value: res.email);
 
     _token    = res.token;
     _role     = res.role;
