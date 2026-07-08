@@ -1,4 +1,6 @@
 .env
+backups/
+zap-out/
 target/
 backend/target/
 *.log

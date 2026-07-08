@@ -6,6 +6,14 @@ metadata:
     app: parking-backend
 spec:
   replicas: 3 # B2.5/B2.7: multiple replicas for orchestration + HA
+  # B2.3 Deploy strategy: rolling update with zero downtime — bring up a new pod
+  # before removing an old one, never drop below the desired count. Rollback:
+  #   kubectl rollout undo deployment/parking-backend   (see docs/B-devops-runbook.md)
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
   selector:
     matchLabels:
       app: parking-backend
