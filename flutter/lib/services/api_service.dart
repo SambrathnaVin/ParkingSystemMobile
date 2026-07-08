@@ -21,11 +21,7 @@ class ApiService {
       };
 
   Future<dynamic> _get(String endpoint) async {
-    // Debug: log URL and headers to help trace 401/403 issues
-    try {
-      print('API GET: $_base$endpoint');
-      print('Headers: $_headers');
-    } catch (_) {}
+    // NOTE: never log _headers/body — the Authorization header carries the JWT (A7).
     final res = await http.get(Uri.parse('$_base$endpoint'), headers: _headers);
     if (res.statusCode < 200 || res.statusCode >= 300) {
       if (res.statusCode == 401) {
@@ -61,12 +57,7 @@ class ApiService {
 
   Future<Map<String, dynamic>> _post(
       String endpoint, Map<String, dynamic> data) async {
-    // Debug: log URL, headers and body to help trace 401/403 issues
-    try {
-      print('API POST: $_base$endpoint');
-      print('Headers: $_headers');
-      print('Body: ${jsonEncode(data)}');
-    } catch (_) {}
+    // NOTE: never log _headers/body — they carry the JWT and user input (A7).
     final res = await http.post(
       Uri.parse('$_base$endpoint'),
       headers: _headers,
@@ -101,10 +92,6 @@ class ApiService {
   }
 
   Future<void> _delete(String endpoint) async {
-    try {
-      print('API DELETE: $_base$endpoint');
-      print('Headers: $_headers');
-    } catch (_) {}
     final res =
         await http.delete(Uri.parse('$_base$endpoint'), headers: _headers);
     if (res.statusCode < 200 || res.statusCode >= 300) {
@@ -126,12 +113,7 @@ class ApiService {
 
   Future<Map<String, dynamic>> _patch(
       String endpoint, Map<String, dynamic> data) async {
-    // Debug: log URL, headers and body to help trace 401/403 issues
-    try {
-      print('API PATCH: $_base$endpoint');
-      print('Headers: $_headers');
-      print('Body: ${jsonEncode(data)}');
-    } catch (_) {}
+    // NOTE: never log _headers/body — they carry the JWT and user input (A7).
     final res = await http.patch(
       Uri.parse('$_base$endpoint'),
       headers: _headers,
@@ -290,6 +272,11 @@ class ApiService {
       'password': password,
     });
     return AuthResponse.fromJson(data);
+  }
+
+  // Revoke the current token server-side (A2). Safe to ignore failures.
+  Future<void> logout() async {
+    await _post('/auth/logout', {});
   }
 
   // ─── User Management ───────────────────────────────────────────────────────
