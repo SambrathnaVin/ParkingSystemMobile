@@ -2,8 +2,10 @@ package com.parking.controller;
 
 import com.parking.dto.AuthDTOs.*;
 import com.parking.dto.ParkingDTOs.ApiResponse;
+import com.parking.exception.BusinessException;
 import com.parking.model.*;
 import com.parking.repository.UserRepository;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -33,7 +35,7 @@ public class AdminController {
     @PostMapping("/users")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ApiResponse<UserProfileResponse>> createUser(
-            @RequestBody RegisterRequest request) {
+            @Valid @RequestBody RegisterRequest request) {
         if (userRepository.existsByEmail(request.getEmail()))
             return ResponseEntity.badRequest().body(ApiResponse.error("Email already exists"));
 
@@ -52,7 +54,7 @@ public class AdminController {
     public ResponseEntity<ApiResponse<UserProfileResponse>> changeRole(
             @PathVariable Long id, @RequestParam String role) {
         User user = userRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> BusinessException.notFound("User not found"));
         user.setRole(Role.valueOf(role.toUpperCase()));
         userRepository.save(user);
         return ResponseEntity.ok(ApiResponse.success(toProfile(user), "Role updated"));
@@ -62,7 +64,7 @@ public class AdminController {
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ApiResponse<UserProfileResponse>> toggleUser(@PathVariable Long id) {
         User user = userRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> BusinessException.notFound("User not found"));
         user.setEnabled(!user.isEnabled());
         userRepository.save(user);
         String status = user.isEnabled() ? "enabled" : "disabled";
