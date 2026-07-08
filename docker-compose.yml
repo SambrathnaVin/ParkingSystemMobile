@@ -37,8 +37,29 @@ services:
       JWT_SECRET: ${JWT_SECRET}
       JWT_EXPIRATION: ${JWT_EXPIRATION:-86400000}
       DDL_AUTO: ${DDL_AUTO:-update}
+      # AES-256-GCM key for PII-at-rest and CORS allow-list (A4). From host env.
+      PII_ENCRYPTION_KEY: ${PII_ENCRYPTION_KEY}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-https://localhost}
+    # Not published to the host: only Caddy reaches the backend, and clients use HTTPS.
+    expose:
+      - "8080"
+
+  # TLS termination / reverse proxy (A4: HTTPS in transit).
+  caddy:
+    image: caddy:2
+    container_name: parking-caddy
+    restart: unless-stopped
+    depends_on:
+      - backend
     ports:
-      - "8080:8080"
+      - "443:443"
+      - "80:80"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
 
 volumes:
   mysql-data:
+  caddy-data:
+  caddy-config:
