@@ -37,12 +37,28 @@ public class SecurityConfig {
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
                 .csrf(csrf -> csrf.disable())
+                // ZAP DAST finding (Non-Storable Content, 10049): responses lacked
+                // explicit cache-control headers. This enables Spring Security's
+                // default: Cache-Control: no-cache, no-store, max-age=0, must-revalidate
+                // + Pragma: no-cache on every response - prevents sensitive API
+                // responses from being cached by browsers/proxies.
+                .headers(headers -> headers
+                        .cacheControl(cache -> {})
+                )
                 .authorizeHttpRequests(auth -> auth
-                        // Public
-                        .requestMatchers("/api/v1/parking/auth/**").permitAll()
+                        // Public endpoints (Added OpenAPI/Swagger documentation paths)
+                        .requestMatchers(
+                                "/api/v1/parking/auth/**",
+                                "/v3/api-docs",
+                                "/v3/api-docs/**",
+                                "/swagger-ui/**",
+                                "/swagger-ui.html"
+                        ).permitAll()
+
                         // Admin only
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .requestMatchers("/api/v1/parking/users/**").hasRole("ADMIN")
+
                         // Admin + Operator
                         .requestMatchers("/api/v1/parking/check-in").hasAnyRole("ADMIN", "OPERATOR")
                         .requestMatchers("/api/v1/parking/check-out").hasAnyRole("ADMIN", "OPERATOR")
@@ -50,6 +66,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/v1/parking/dashboard").hasAnyRole("ADMIN", "OPERATOR")
                         .requestMatchers("/api/v1/parking/slots").hasAnyRole("ADMIN", "OPERATOR", "USER")
                         .requestMatchers("/api/v1/parking/slots/available").hasAnyRole("ADMIN", "OPERATOR", "USER")
+
                         // Authenticated users
                         .requestMatchers("/api/v1/parking/reservations/**").authenticated()
                         .anyRequest().authenticated())
