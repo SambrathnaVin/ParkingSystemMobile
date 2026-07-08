@@ -36,6 +36,11 @@ spec:
                 secretKeyRef:
                   name: parking-secrets
                   key: JWT_SECRET
+            - name: PII_ENCRYPTION_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: parking-secrets
+                  key: PII_ENCRYPTION_KEY
           # B2.6 Scaling: readiness/liveness let the orchestrator only route
           # traffic to pods that are actually up, which is what makes scaling
           # up/down safe to demo live.
@@ -86,8 +91,18 @@ metadata:
   name: parking-backend-ingress
   annotations:
     nginx.ingress.kubernetes.io/rewrite-target: /
+    # A4: force HTTPS at the edge.
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
 spec:
   ingressClassName: nginx
+  # TLS termination. Create the cert secret first, e.g. a self-signed one for the demo:
+  #   openssl req -x509 -nodes -days 365 -newkey rsa:2048 \
+  #     -keyout tls.key -out tls.crt -subj "/CN=parking.local"
+  #   kubectl create secret tls parking-tls --cert=tls.crt --key=tls.key
+  tls:
+    - hosts:
+        - parking.local
+      secretName: parking-tls
   rules:
     - host: parking.local # point /etc/hosts at your cluster IP for local demo
       http:
