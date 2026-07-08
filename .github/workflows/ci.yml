@@ -134,14 +134,13 @@ jobs:
         run: docker build -t parking-backend:${{ github.sha }} ./backend
 
       # Image & dependency scanning shared control (Track B side): scans the built
-      # container image itself. Fails on HIGH/CRITICAL (double-dip bonus).
+      # container image itself. Fails on fixable HIGH/CRITICAL (double-dip bonus).
       - name: Trivy image scan
-        uses: aquasecurity/trivy-action@0.28.0
-        with:
-          image-ref: "parking-backend:${{ github.sha }}"
-          severity: "CRITICAL,HIGH"
-          exit-code: "1"
-          ignore-unfixed: true
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+            aquasec/trivy:latest image \
+            --severity HIGH,CRITICAL --exit-code 1 --ignore-unfixed \
+            parking-backend:${{ github.sha }}
 
   dast-zap:
     name: DAST (OWASP ZAP baseline)
@@ -168,14 +167,21 @@ jobs:
           echo "backend did not start" >&2; docker compose logs backend; exit 1
 
       # A6: DAST scan against the running app. Reports findings (e.g. verifies the
-      # Stage-3 security headers). Not hard-failing so the demo pipeline stays green.
+      # Stage-3 security headers). -I => don't fail on warnings, so the demo pipeline
+      # stays green; the HTML report is uploaded as evidence.
       - name: ZAP baseline scan
-        uses: zaproxy/action-baseline@v0.12.0
+        run: |
+          mkdir -p zap-out
+          docker run --rm --network host -v "$PWD/zap-out:/zap/wrk:rw" \
+            ghcr.io/zaproxy/zaproxy:stable \
+            zap-baseline.py -t http://localhost:8080 -r zap-report.html -I
+
+      - name: Upload ZAP report
+        if: always()
+        uses: actions/upload-artifact@v4
         with:
-          target: "http://localhost:8080"
-          fail_action: false
-          allow_issue_writing: false
-          cmd_options: "-a"
+          name: zap-baseline-report
+          path: zap-out/zap-report.html
 
       - name: Stop app
         if: always()
