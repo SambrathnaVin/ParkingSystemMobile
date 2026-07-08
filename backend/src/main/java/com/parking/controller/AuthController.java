@@ -45,9 +45,17 @@ public class AuthController {
             // Generic message regardless of cause (unknown email vs wrong password) -
             // prevents user enumeration via response differences (A2 brute-force/enum protection)
             log.warn("Login failed for email={}: {}", request.getEmail(), e.getMessage());
-            return ResponseEntity.badRequest()
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                     .body(ApiResponse.error("Invalid email or password"));
         }
+    }
+
+    @PostMapping("/logout")
+    public ResponseEntity<ApiResponse<Void>> logout(
+            @RequestHeader(value = "Authorization", required = false) String authorization) {
+        // Revokes the presented token server-side (A2). Idempotent + generic response.
+        authService.logout(authorization);
+        return ResponseEntity.ok(ApiResponse.success(null, "Logged out"));
     }
 
     // Turns bean-validation failures (@NotBlank, @Email, @Size, etc.) into a clean
