@@ -1,5 +1,6 @@
 package com.parking.config;
 
+import com.parking.service.TokenDenylistService;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -23,6 +24,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 
     private final JwtUtil jwtUtil;
     private final UserDetailsService userDetailsService;
+    private final TokenDenylistService tokenDenylist;
     private static final Logger log = LoggerFactory.getLogger(JwtAuthFilter.class);
 
     @Override
@@ -45,10 +47,19 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         String token = authHeader.substring(7);
 
         String email = null;
+        String jti = null;
         try {
             email = jwtUtil.extractEmail(token);
+            jti = jwtUtil.extractJti(token);
         } catch (Exception e) {
             log.warn("Failed to extract identity from JWT (invalid/expired token) from {}", request.getRemoteAddr());
+        }
+
+        // Reject tokens that were explicitly revoked at logout (A2).
+        if (jti != null && tokenDenylist.isRevoked(jti)) {
+            log.warn("SECURITY revoked JWT presented (jti={}) from {}", jti, request.getRemoteAddr());
+            filterChain.doFilter(request, response);
+            return;
         }
 
         if (email != null && SecurityContextHolder.getContext().getAuthentication() == null) {

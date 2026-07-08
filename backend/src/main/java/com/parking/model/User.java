@@ -38,6 +38,13 @@ public class User implements UserDetails {
     @Builder.Default
     private boolean enabled = true;
 
+    // A2 brute-force protection: temporary account lockout after repeated failures.
+    @Builder.Default
+    @Column(nullable = false)
+    private int failedLoginAttempts = 0;
+
+    private LocalDateTime lockedUntil;
+
     @Column(updatable = false)
     private LocalDateTime createdAt;
 
@@ -53,7 +60,12 @@ public class User implements UserDetails {
 
     @Override public String getUsername()               { return email; }
     @Override public boolean isAccountNonExpired()      { return true; }
-    @Override public boolean isAccountNonLocked()       { return true; }
     @Override public boolean isCredentialsNonExpired()  { return true; }
     @Override public boolean isEnabled()                { return enabled; }
+
+    /** Locked while {@code lockedUntil} is in the future (A2 lockout). */
+    @Override
+    public boolean isAccountNonLocked() {
+        return lockedUntil == null || lockedUntil.isBefore(LocalDateTime.now());
+    }
 }

@@ -69,6 +69,13 @@
       <scope>runtime</scope>
     </dependency>
 
+    <!-- A2: brute-force / rate-limiting (token-bucket) on the auth endpoints -->
+    <dependency>
+      <groupId>com.bucket4j</groupId>
+      <artifactId>bucket4j-core</artifactId>
+      <version>8.10.1</version>
+    </dependency>
+
     <dependency>
       <groupId>com.h2database</groupId>
       <artifactId>h2</artifactId>
